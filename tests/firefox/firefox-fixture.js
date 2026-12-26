@@ -57,7 +57,7 @@ function installFirefoxLangpack(profileDir, locale) {
   return locale === 'es' ? 'es-ES' : locale;
 }
 
-function createFirefoxOptions(profileDir, locale = 'en') {
+function createFirefoxOptions(profileDir, locale = 'en', permanentPrivate = false) {
   const options = new firefox.Options()
     .setProfile(profileDir)
     .setPreference('browser.shell.checkDefaultBrowser', false)
@@ -74,6 +74,8 @@ function createFirefoxOptions(profileDir, locale = 'en') {
     .setPreference('intl.locale.matchOS', false)
     .setPreference('extensions.autoDisableScopes', 0)
     .setPreference('extensions.enabledScopes', 15);
+
+  if (permanentPrivate) options.setPreference('browser.privatebrowsing.autostart', true);
 
   // Use the same debugging override as Chromium extension tests.
   if (process.env.PW_HEADED !== '1') {
@@ -301,7 +303,7 @@ async function launchFirefoxWithExtension(options = {}) {
     const locale = installFirefoxLangpack(profileDir, options.locale || 'en');
     driver = await new Builder()
       .forBrowser(Browser.FIREFOX)
-      .setFirefoxOptions(createFirefoxOptions(profileDir, locale))
+      .setFirefoxOptions(createFirefoxOptions(profileDir, locale, options.permanentPrivate))
       .setFirefoxService(new firefox.ServiceBuilder().addArguments('--allow-system-access'))
       .build();
 

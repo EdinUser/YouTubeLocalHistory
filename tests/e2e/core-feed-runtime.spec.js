@@ -374,3 +374,27 @@ test('popup reopening renders stable content without pulse animations', async ({
     await popup.close();
   }
 });
+
+test('feed database messaging reads and writes the shared repository and rejects unsafe calls', async ({ context }) => {
+  const worker = context.serviceWorkers().find(item => item.url().includes('background.js'))
+    || await context.waitForEvent('serviceworker', { predicate: item => item.url().includes('background.js') });
+  const workerUrl = new URL(worker.url());
+  const origin = `${workerUrl.protocol}//${workerUrl.host}`;
+  const page = await context.newPage();
+  await page.goto(`${origin}/feed.html`, { waitUntil: 'domcontentloaded' });
+  const result = await page.evaluate(async () => {
+    const channelId = 'UCbackgroundfixture00000001';
+    const call = (method, args) => chrome.runtime.sendMessage({ type: 'feedIndexedDBCall', method, args });
+    await call('putSubscriptionRecord', [{ channelId, channelTitle: 'Background fixture', source: 'manual', followedAt: 1 }]);
+    const direct = await ytIndexedDBStorage.getSubscriptionRecord(channelId);
+    const denied = await call('_getDB', []);
+    return { title: direct.channelTitle, denied: denied.error?.message };
+  });
+  expect(result).toEqual({ title: 'Background fixture', denied: 'Invalid feed database request.' });
+  await page.goto(`${origin}/popup.html`, { waitUntil: 'domcontentloaded' });
+  const deniedPage = await page.evaluate(() => chrome.runtime.sendMessage({
+    type: 'feedIndexedDBCall', method: 'listSubscriptionRecords', args: []
+  }));
+  expect(deniedPage.error.message).toBe('Invalid feed database request.');
+  await page.close();
+});

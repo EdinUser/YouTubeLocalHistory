@@ -1,9 +1,10 @@
 {
   "name": "youtube-local-history",
-  "version": "5.2.2",
+  "version": "5.2.3",
   "description": "Private local YouTube history, progress tracking, channel subscriptions, analytics, and an in-browser feed.",
   "main": "src/content.js",
   "scripts": {
+    "postinstall": "patch-package",
     "start": "web-ext run",
     "start:debug": "web-ext run --browser-console",
     "test": "jest",
@@ -54,6 +55,7 @@
     "test:firefox": "npm run test:firefox:all",
     "test:firefox:lint": "NO_UPDATE_NOTIFIER=1 web-ext lint --source-dir build/e2e/firefox --warnings-as-errors --no-input --no-config-discovery",
     "test:firefox:smoke": "node tests/firefox/extension-smoke.firefox.test.js",
+    "test:firefox:private-feed": "node tests/firefox/private-feed-storage.firefox.test.js",
     "test:firefox:overlays": "node tests/firefox/core-overlays.firefox.test.js",
     "test:firefox:playlist": "node tests/firefox/core-playlist-spa.firefox.test.js",
     "test:firefox:shorts": "node tests/firefox/core-shorts-spa.firefox.test.js",
@@ -62,9 +64,9 @@
     "test:firefox:static:feed": "node tests/firefox/static-release-feed.firefox.test.js",
     "test:firefox:static": "node scripts/run-test-groups.js test:firefox:static:overlays test:firefox:static:ai-labels test:firefox:static:feed",
     "test:firefox:rick": "node tests/firefox/core-resume.firefox.test.js",
-    "test:firefox:offline": "npm run build:e2e:firefox && node scripts/run-test-groups.js test:firefox:lint test:firefox:smoke test:firefox:static",
+    "test:firefox:offline": "npm run build:e2e:firefox && node scripts/run-test-groups.js test:firefox:lint test:firefox:smoke test:firefox:private-feed test:firefox:static",
     "test:canary:firefox": "npm run build:e2e:firefox && node scripts/run-test-groups.js test:firefox:lint test:firefox:overlays test:firefox:playlist test:firefox:shorts test:firefox:rick test:ai-labels:canary:firefox test:permissions-canary:firefox",
-    "test:firefox:e2e": "node scripts/run-test-groups.js test:firefox:smoke test:firefox:overlays test:firefox:playlist test:firefox:static test:firefox:shorts test:firefox:rick",
+    "test:firefox:e2e": "node scripts/run-test-groups.js test:firefox:smoke test:firefox:private-feed test:firefox:overlays test:firefox:playlist test:firefox:static test:firefox:shorts test:firefox:rick",
     "test:firefox:all": "npm run build:e2e:firefox && node scripts/run-test-groups.js test:firefox:lint test:firefox:e2e",
     "test:firefox:all:live": "RUN_LIVE_PERMISSION_CANARY=1 npm run test:firefox:all",
     "test:release:chrome": "YTLH_CHROME_EXTENSION_DIR=build/chrome playwright test tests/e2e/static-release-feed.spec.js --project=chromium-extension-static",
@@ -95,10 +97,16 @@
     "eslint": "^10.8.1",
     "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.4.1",
+    "patch-package": "^8.0.1",
     "selenium-webdriver": "^4.47.0",
-    "web-ext": "^10.5.0"
+    "web-ext": "^10.10.0"
   },
   "overrides": {
+    "domutils": "^4.1.0",
+    "css-what": "^8.1.0",
+    "minimatch@>=7.0.0 <11.0.8": "^11.0.8",
+    "glob@>=9.0.0 <15.0.0": "^15.0.15",
+    "parse5@>=7.0.0 <8.1.1": "^8.1.1",
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "^4.3.2"
     }

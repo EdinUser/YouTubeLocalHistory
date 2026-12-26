@@ -1,0 +1,23 @@
+diff --git a/node_modules/css-select/lib/index.js b/node_modules/css-select/lib/index.js
+--- a/node_modules/css-select/lib/index.js
++++ b/node_modules/css-select/lib/index.js
+@@ -27,7 +27,7 @@
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.aliases = exports.pseudos = exports.filters = exports.is = exports.selectOne = exports.selectAll = exports.prepareContext = exports._compileToken = exports._compileUnsafe = exports.compile = void 0;
+-var DomUtils = __importStar(require("domutils"));
++var DomUtils = { ...require("domutils"), isTag: require("domhandler").isTag };
+ var boolbase_1 = __importDefault(require("boolbase"));
+ var compile_js_1 = require("./compile.js");
+ var subselects_js_1 = require("./pseudo-selectors/subselects.js");
+diff --git a/node_modules/css-select/lib/esm/index.js b/node_modules/css-select/lib/esm/index.js
+--- a/node_modules/css-select/lib/esm/index.js
++++ b/node_modules/css-select/lib/esm/index.js
+@@ -1,4 +1,6 @@
+-import * as DomUtils from "domutils";
++import * as DomUtilsBase from "domutils";
++import { isTag } from "domhandler";
++const DomUtils = { ...DomUtilsBase, isTag };
+ import boolbase from "boolbase";
+ import { compile as compileRaw, compileUnsafe, compileToken, } from "./compile.js";
+ import { getNextSiblings } from "./pseudo-selectors/subselects.js";

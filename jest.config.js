@@ -14,7 +14,7 @@ module.exports = {
     '^.+\\.js$': 'babel-jest',
   },
   transformIgnorePatterns: [
-    '/node_modules/(?!(jsdom)/)'
+    '/node_modules/(?!(jsdom|parse5|entities)/)'
   ],
   testPathIgnorePatterns: [
     '/node_modules/',

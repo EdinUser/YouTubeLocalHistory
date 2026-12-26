@@ -136,6 +136,8 @@ Yes. The project ships browser-specific packages and runs deterministic coverage
 
 Only if the browser is configured to allow the extension there. Private-window storage behavior can differ and may be cleared when the session closes.
 
+In Firefox, the feed in an ordinary private window uses the extension's persistent database shared with normal windows. Subscriptions, feed changes, and other data saved there can remain after the private window closes. Firefox's “Always use private browsing mode” can prevent the extension background from opening that database, so the feed may remain unavailable in that configuration.
+
 ### Where can I get help?
 
 Use the [Troubleshooting guide](troubleshooting.md), [community forum](https://community.kirilov.dev/t/re-watch), [Telegram community](https://t.me/+eFftKWGVvSpiZjZk), [Discord community](https://discord.gg/9fuvSzP7Qr), or [GitHub issues](https://github.com/EdinUser/YouTubeLocalHistory/issues).
