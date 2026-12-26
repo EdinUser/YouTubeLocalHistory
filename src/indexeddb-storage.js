@@ -1128,6 +1128,29 @@
     // This keeps the API simple and avoids multiple competing DB connections.
     globalScope.ytIndexedDBStorage = new IndexedDBStorage();
 
+    // Firefox disallows IndexedDB in extension pages in private windows, but
+    // its spanning background can access the regular extension database.
+    // Keep every repository operation (including multi-store transactions) in
+    // that background rather than maintaining a second copy of the data.
+    if (typeof browser !== 'undefined' && browser.runtime?.getBrowserInfo &&
+        browser.extension?.inIncognitoContext &&
+        globalScope.location?.href.split(/[?#]/)[0] === browser.runtime.getURL('feed.html')) {
+        const remote = {};
+        for (const method of Object.getOwnPropertyNames(IndexedDBStorage.prototype)) {
+            if (method === 'constructor' || method.startsWith('_')) continue;
+            remote[method] = async (...args) => {
+                const response = await browser.runtime.sendMessage({ type: 'feedIndexedDBCall', method, args });
+                if (!response || response.error) {
+                    const error = new Error(response?.error?.message || 'Background database did not respond');
+                    if (response?.error?.name) error.name = response.error.name;
+                    throw error;
+                }
+                return response.result;
+            };
+        }
+        globalScope.ytIndexedDBStorage = remote;
+    }
+
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {
             DB_NAME,
