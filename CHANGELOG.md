@@ -2,7 +2,20 @@
 
 All notable changes to YT re:Watch will be documented in this file.
 
-## [5.2.2] - Unreleased
+## [5.2.3] - Unreleased
+
+### Fixed
+
+- Fixed Channels and Subscriptions failing to load in ordinary Firefox private
+  windows by routing feed database operations through the extension background.
+  Feed changes remain in the database shared with normal windows.
+
+### Security
+
+- Updated development dependencies to address Dependabot alerts in `domutils`,
+  `css-what`, `minimatch`, and `node-forge`, plus additional npm audit findings.
+
+## [5.2.2] - 2026-11-16
 
 ### Fixed
 

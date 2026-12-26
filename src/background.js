@@ -76,6 +76,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         recordTestMessage(message);
         debugLog('Background script received message:', message.type, 'from sender:', sender.tab ? 'content' : 'popup');
 
+        if (message.type === 'feedIndexedDBCall') {
+            const senderUrl = (sender?.url || '').split(/[?#]/)[0];
+            const repository = globalThis.ytIndexedDBStorage;
+            const prototype = repository && Object.getPrototypeOf(repository);
+            const method = message.method;
+            if (sender?.id !== chrome.runtime.id || senderUrl !== chrome.runtime.getURL('feed.html') ||
+                typeof method !== 'string' || method === 'constructor' || method.startsWith('_') ||
+                !prototype || !Object.hasOwn(prototype, method) || typeof prototype[method] !== 'function' ||
+                !Array.isArray(message.args)) {
+                sendResponse({ error: { name: 'Error', message: 'Invalid feed database request.' } });
+                return;
+            }
+            try {
+                const result = await repository[method](...message.args);
+                sendResponse({ result });
+            } catch (error) {
+                sendResponse({ error: { name: error?.name || 'Error', message: error?.message || String(error) } });
+            }
+            return;
+        }
+
         if (message.type === 'getAnnouncements') {
             if (!isLocalSubscriptionSender(sender) || !Number.isInteger(sender.tab?.id)) {
                 sendResponse({ announcements: [] });

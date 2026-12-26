@@ -1,6 +1,12 @@
 # Changelog
 
-## v5.2.2 — Unreleased
+## v5.2.3 — Unreleased
+
+- Fixed Channels and Subscriptions in ordinary Firefox private windows. Feed
+  changes use the same persistent database as normal windows.
+- Updated development dependencies to address Dependabot alerts.
+
+## v5.2.2 — 16 November 2026
 
 - Fixed manual backward seeks being immediately undone by saved-position
   restoration shortly after a video loads.
