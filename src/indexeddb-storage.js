@@ -1075,6 +1075,15 @@
             return this._getRecord(STORE_AI_LABEL_RESULTS, videoId);
         }
 
+        // Reads several results in one transaction; ids without one are left out.
+        async getAiLabelResults(videoIds) {
+            const ids = [...new Set(videoIds || [])].filter(Boolean);
+            if (!ids.length) return [];
+            const records = await this._withStore(STORE_AI_LABEL_RESULTS, 'readonly', (store) =>
+                Promise.all(ids.map((id) => this._request(store, 'get', id))));
+            return records.filter(Boolean);
+        }
+
         async listAiLabelResults() {
             return this._withStore(STORE_AI_LABEL_RESULTS, 'readonly', (store) => {
                 return new Promise((resolve, reject) => {

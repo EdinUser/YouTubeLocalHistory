@@ -4,7 +4,7 @@
  * /next response is replayed locally.
  */
 const { test, expect } = require('./extension-fixture');
-const { getAiLabelResult, setExtensionSettings } = require('./chromium-extension-storage');
+const { getAiLabelResult, putAiLabelResults, setExtensionSettings } = require('./chromium-extension-storage');
 
 const AI_VIDEO_ID = 'AiLabel0001';
 const REGULAR_VIDEO_ID = 'Regular0001';
@@ -43,6 +43,21 @@ async function configure(page, context, mode) {
   });
   await page.goto('https://www.youtube.com/ai-label-static', { waitUntil: 'domcontentloaded' });
   return () => lookupCount;
+}
+
+// Runs in the page: time between the first and the last saved card's label.
+async function measureLabelSpread(expected) {
+  const labeled = () => document.querySelectorAll('.saved-card .ytvht-ai-label').length;
+  const waitFor = async (count) => {
+    const deadline = performance.now() + 20000;
+    while (labeled() < count) {
+      if (performance.now() > deadline) throw new Error(`Only ${labeled()} saved cards were labeled`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return performance.now();
+  };
+  const first = await waitFor(1);
+  return (await waitFor(expected)) - first;
 }
 
 async function expectAiCard(page, mode) {
@@ -149,6 +164,30 @@ test('AI cached result survives focus, Viewed redraw, and a rebuilt card without
   const rebuilt = page.locator('#ai-card-rebuilt');
   await expect(rebuilt).toHaveClass(/ytvht-ai-dimmed/);
   await expect(rebuilt.locator('.ytvht-ai-label')).toHaveText('AI');
+  expect(lookupCount()).toBe(2);
+  await page.close();
+});
+
+test('AI saved results label every card at once after a reload, without lookups', async ({ context }) => {
+  const page = await context.newPage();
+  const lookupCount = await configure(page, context, 'badge');
+  await expectAiCard(page, 'badge');
+  await expect.poll(() => page.locator('#regular-card').getAttribute('data-ytvht-ai-status')).toBe('unlabeled');
+  const savedIds = Array.from({ length: 8 }, (_, index) => `SavedAi000${index}`);
+  await putAiLabelResults(context, savedIds.map((videoId) => ({
+    videoId, status: 'ai', checkedAt: Date.now(), expiresAt: Date.now() + 600_000, failureCount: 0, cacheVersion: 2,
+  })));
+  await page.route('https://www.youtube.com/ai-label-static', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: fixtureHtml().replace('</body>', `${savedIds.map((id) => (
+      `<ytd-rich-item-renderer class="saved-card"><a href="/watch?v=${id}">Saved</a></ytd-rich-item-renderer>`
+    )).join('')}</body>`),
+  }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const spread = await page.evaluate(measureLabelSpread, savedIds.length);
+  // One card per second would need about seven seconds.
+  expect(spread).toBeLessThan(1000);
   expect(lookupCount()).toBe(2);
   await page.close();
 });

@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const { launchFirefoxWithExtension, setExtensionSettings } = require('./firefox-fixture');
+const { launchFirefoxWithExtension, putAiLabelResults, setExtensionSettings } = require('./firefox-fixture');
 
 const AI_VIDEO_ID = 'AiLabel0001';
 const REGULAR_VIDEO_ID = 'Regular0001';
+const SAVED_VIDEO_IDS = Array.from({ length: 8 }, (_, index) => `SavedAi000${index}`);
 
 function startServer() {
   let lookupCount = 0;
@@ -12,6 +13,11 @@ function startServer() {
     if (url.pathname === '/ai-label-static') {
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       response.end(`<!doctype html><html><head><style>ytd-rich-item-renderer{display:block;height:100px;width:400px}</style><script>var ytcfg={data_:{"INNERTUBE_CLIENT_VERSION":"2.20260813.05.00","HL":"en","GL":"US"}};</script></head><body><ytd-rich-item-renderer id="ai-card"><a id="thumbnail" href="/watch?v=${AI_VIDEO_ID}">AI video</a></ytd-rich-item-renderer><ytd-rich-item-renderer id="regular-card"><a id="thumbnail" href="/watch?v=${REGULAR_VIDEO_ID}">Regular video</a></ytd-rich-item-renderer></body></html>`);
+      return;
+    }
+    if (url.pathname === '/ai-label-saved') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(`<!doctype html><html><head><style>ytd-rich-item-renderer{display:block;height:20px;width:400px}</style></head><body>${SAVED_VIDEO_IDS.map((id) => `<ytd-rich-item-renderer class="saved-card"><a href="/watch?v=${id}">Saved</a></ytd-rich-item-renderer>`).join('')}</body></html>`);
       return;
     }
     if (url.pathname === '/youtubei/v1/next') {
@@ -59,6 +65,27 @@ async function main() {
     });
     await session.driver.wait(() => session.driver.executeScript(() => document.querySelector('#ai-card-rebuilt')?.classList.contains('ytvht-ai-dimmed') && document.querySelector('#ai-card-rebuilt .ytvht-ai-label')?.textContent === 'AI'), 15000, 'cached AI result should survive card rebuilding');
     assert.equal(fixture.lookupCount(), 2, 'rebuilt card should use the IndexedDB result');
+
+    await putAiLabelResults(session, SAVED_VIDEO_IDS.map((videoId) => ({
+      videoId, status: 'ai', checkedAt: Date.now(), expiresAt: Date.now() + 600000, failureCount: 0, cacheVersion: 2,
+    })));
+    await session.driver.get(`${fixture.origin}/ai-label-saved`);
+    const spread = await session.driver.executeAsyncScript((expected, done) => {
+      const deadline = performance.now() + 20000;
+      let first = null;
+      const check = () => {
+        const labeled = document.querySelectorAll('.saved-card .ytvht-ai-label').length;
+        if (labeled && first === null) first = performance.now();
+        if (labeled === expected) return done(performance.now() - first);
+        if (performance.now() > deadline) return done(`Only ${labeled} saved cards were labeled`);
+        setTimeout(check, 20);
+      };
+      check();
+    }, SAVED_VIDEO_IDS.length);
+    assert.equal(typeof spread, 'number', String(spread));
+    // One card per second would need about seven seconds.
+    assert.ok(spread < 1000, `saved results should be applied together, took ${spread} ms`);
+    assert.equal(fixture.lookupCount(), 2, 'saved results should not start lookups');
     console.log('Firefox static AI-label contract passed');
   } finally { await session.cleanup(); await fixture.close(); }
 }
