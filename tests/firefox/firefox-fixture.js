@@ -254,6 +254,16 @@ async function getLocalSubscription(session, channelId) {
   });
 }
 
+async function putAiLabelResults(session, records) {
+  await withFirefoxExtensionPage(session, async () => {
+    const error = await session.driver.executeAsyncScript((items, done) => {
+      Promise.all(items.map((item) => ytIndexedDBStorage.putAiLabelResult(item)))
+        .then(() => done(null), (reason) => done(String(reason)));
+    }, records);
+    if (error) throw new Error(error);
+  }, 'feed.html');
+}
+
 async function getStoredPlaylist(session, playlistId) {
   return withFirefoxExtensionPage(session, async () => {
     const result = await session.driver.executeAsyncScript((id, done) => {
@@ -339,6 +349,7 @@ async function launchFirefoxWithExtension(options = {}) {
 }
 
 module.exports = {
+  putAiLabelResults,
   assertSafeTempProfile,
   discoverFirefoxExtensionUuid,
   firefoxBuildDir,

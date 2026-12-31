@@ -257,6 +257,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 let result;
                 if (message.operation === 'get') {
                     result = await ytIndexedDBStorage.getAiLabelResult(args.videoId);
+                } else if (message.operation === 'getMany') {
+                    result = await ytIndexedDBStorage.getAiLabelResults(args.videoIds);
                 } else if (message.operation === 'put') {
                     result = await ytIndexedDBStorage.putAiLabelResult(args.record);
                     chrome.runtime.sendMessage({

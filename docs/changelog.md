@@ -1,6 +1,13 @@
 # Changelog
 
-## v5.2.3 — Unreleased
+## v5.2.4 — Unreleased
+
+- Saved AI-label results now appear on all visible YouTube cards at once instead
+  of one card per second.
+- Fixed repeated AI-label requests for the same video, and videos left unchecked
+  for hours after changing the handling mode.
+
+## v5.2.3 — 26 December 2026
 
 - Fixed Channels and Subscriptions in ordinary Firefox private windows. Feed
   changes use the same persistent database as normal windows.

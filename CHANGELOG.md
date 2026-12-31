@@ -2,7 +2,19 @@
 
 All notable changes to YT re:Watch will be documented in this file.
 
-## [5.2.3] - Unreleased
+## [5.2.4] - Unreleased
+
+### Fixed
+
+- Saved AI-label results now apply to all visible YouTube cards at once instead
+  of one card per second. Only videos without a current saved result wait in the
+  rate-limited lookup queue.
+- Page updates during a slow AI-label lookup no longer send a second request for
+  the same video.
+- Changing the AI-labeled video handling mode no longer saves interrupted lookups
+  as unknown, which delayed the next check by at least six hours.
+
+## [5.2.3] - 2026-12-26
 
 ### Fixed
 

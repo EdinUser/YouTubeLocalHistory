@@ -75,6 +75,14 @@ async function getAiLabelResult(context, videoId) {
   return serviceWorker.evaluate((id) => ytIndexedDBStorage.getAiLabelResult(id), videoId);
 }
 
+async function putAiLabelResults(context, records) {
+  const serviceWorker = await getServiceWorker(context);
+  await serviceWorker.evaluate(
+    (items) => Promise.all(items.map((item) => ytIndexedDBStorage.putAiLabelResult(item))),
+    records
+  );
+}
+
 async function getStoredPlaylist(context, playlistId) {
   const serviceWorker = await getServiceWorker(context);
   return serviceWorker.evaluate((id) => ytStorage.getPlaylist(id), playlistId);
@@ -87,6 +95,7 @@ module.exports = {
   getStoredPlaylist,
   getServiceWorker,
   getStoredVideo,
+  putAiLabelResults,
   removeExtensionStorage,
   removeStoredVideo,
   seedStoredVideo,
