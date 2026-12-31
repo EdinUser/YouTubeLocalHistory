@@ -2174,6 +2174,13 @@
             if (response?.error) throw new Error(response.error);
             return response?.result || null;
         },
+        async getAiLabelResults(videoIds) {
+            const response = await chrome.runtime.sendMessage({
+                type: 'aiLabelCache', operation: 'getMany', args: { videoIds }
+            });
+            if (response?.error) throw new Error(response.error);
+            return response?.result || [];
+        },
         async putAiLabelResult(record) {
             const response = await chrome.runtime.sendMessage({
                 type: 'aiLabelCache', operation: 'put', args: { record }

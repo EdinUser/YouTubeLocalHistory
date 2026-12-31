@@ -41,6 +41,13 @@
         const videoIdByCard = new WeakMap();
         const resolvedStatuses = new Map();
         const queuedIds = new Set();
+        // Every id between its first cache read and its final result. Keeps a
+        // busy card from starting the same work twice.
+        const pendingIds = new Set();
+        let cacheReadIds = new Set();
+        // Changes on every stop, so work left over from an earlier start can
+        // tell that its result no longer counts.
+        let session = 0;
 
         function diagnostic(message, data) {
             log(`[YTVHT AI] ${message}`, data);
@@ -161,7 +168,7 @@
             });
         }
 
-        async function lookup(id, previous) {
+        async function lookup(id) {
             const context = clientContext();
             if (!context) return 'unknown';
             const controller = new AbortController();
@@ -181,18 +188,70 @@
             }
         }
 
+        function isFresh(record) {
+            return record?.cacheVersion === CACHE_VERSION && Number(record.expiresAt) > Date.now();
+        }
+
+        function resolve(id, record) {
+            pendingIds.delete(id);
+            resolvedStatuses.set(id, { status: record.status, expiresAt: Number(record.expiresAt) });
+            apply(id, record.status);
+        }
+
+        function requestStatus(id) {
+            if (stopped || pendingIds.has(id) || resolvedStatuses.get(id)?.expiresAt > Date.now()) return;
+            pendingIds.add(id);
+            cacheReadIds.add(id);
+            // Cards found in the same pass share one cache read.
+            if (cacheReadIds.size === 1) queueMicrotask(readCache);
+        }
+
+        // Saved results are local, so they skip the lookup queue and its rate
+        // limit. Only missing or expired ones go on to YouTube.
+        async function readCache() {
+            const ids = [...cacheReadIds];
+            cacheReadIds = new Set();
+            if (stopped || !ids.length) return;
+            const startedSession = session;
+            let records = [];
+            try {
+                records = await cache.getAiLabelResults(ids) || [];
+            } catch (error) {
+                log('[AI labels] Cache read failed', error);
+            }
+            if (startedSession !== session) return;
+            const recordsById = new Map(records.filter(Boolean).map((record) => [record.videoId, record]));
+            ids.forEach((id) => {
+                const record = recordsById.get(id);
+                if (isFresh(record)) {
+                    diagnostic('Using cached result', { videoId: id, status: record.status });
+                    resolve(id, record);
+                } else {
+                    queuedIds.add(id);
+                }
+            });
+            drain();
+        }
+
         async function process(id) {
-            if (stopped || mode === 'off') return;
-            const cached = await cache.getAiLabelResult(id).catch(() => null);
-            if (cached && cached.cacheVersion === CACHE_VERSION && Number(cached.expiresAt) > Date.now()) {
+            const startedSession = session;
+            // The id may have waited a while; another tab can have saved a
+            // result since the first read.
+            const cached = await cache.getAiLabelResult(id).catch((error) => {
+                log('[AI labels] Cache read failed', error);
+                return null;
+            });
+            if (startedSession !== session) return;
+            if (isFresh(cached)) {
                 diagnostic('Using cached result', { videoId: id, status: cached.status });
-                resolvedStatuses.set(id, cached.status);
-                apply(id, cached.status);
+                resolve(id, cached);
                 return;
             }
             diagnostic('Checking YouTube disclosure', { videoId: id });
-            const status = await lookup(id, cached);
-            if (stopped) return;
+            const status = await lookup(id);
+            // A stop aborts the request. That is not an answer from YouTube,
+            // so it must not be saved as an unknown result.
+            if (startedSession !== session) return;
             const failureCount = status === 'unknown' ? Number(cached?.failureCount || 0) + 1 : 0;
             const ttl = status === 'unknown' ? Math.min(TTL.unknown * Math.pow(4, failureCount - 1), 90 * 86400000) : TTL[status];
             const record = {
@@ -204,9 +263,9 @@
                 cacheVersion: CACHE_VERSION
             };
             await cache.putAiLabelResult(record).catch((error) => log('[AI labels] Cache write failed', error));
+            if (startedSession !== session) return;
             diagnostic('YouTube disclosure result', { videoId: id, status });
-            resolvedStatuses.set(id, status);
-            apply(id, status);
+            resolve(id, record);
         }
 
         function drain() {
@@ -219,7 +278,9 @@
             queuedIds.delete(id);
             activeLookups += 1;
             nextRequestAt = Date.now() + LOOKUP_START_INTERVAL_MS;
+            const startedSession = session;
             process(id).catch((error) => log('[AI labels] Lookup failed', error)).finally(() => {
+                if (startedSession === session) pendingIds.delete(id);
                 activeLookups -= 1;
                 drain();
             });
@@ -238,7 +299,7 @@
             videoIdByCard.set(card, id);
             if (!cardsById.has(id)) cardsById.set(id, new Set());
             cardsById.get(id).add(card);
-            if (resolvedStatuses.has(id)) apply(id, resolvedStatuses.get(id));
+            if (resolvedStatuses.has(id)) apply(id, resolvedStatuses.get(id).status);
             observer.observe(card);
             // Firefox can omit the initial IntersectionObserver callback for
             // an already-visible card during document startup. Queue such a
@@ -246,8 +307,7 @@
             const bounds = card.getBoundingClientRect();
             if (bounds.bottom > 0 && bounds.top < window.innerHeight &&
                 bounds.right > 0 && bounds.left < window.innerWidth) {
-                queuedIds.add(id);
-                drain();
+                requestStatus(id);
             }
         }
 
@@ -278,7 +338,7 @@
             observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
                 if (!entry.isIntersecting) return;
                 const id = videoIdFor(entry.target);
-                if (id) { queuedIds.add(id); drain(); }
+                if (id) requestStatus(id);
                 // Do not unobserve. YouTube virtualizes and rebuilds cards
                 // while they are off-screen; re-entry reapplies the cached
                 // result without making another network request.
@@ -299,9 +359,12 @@
 
         function stop() {
             stopped = true;
+            session += 1;
             if (timer) clearTimeout(timer);
             timer = null;
             queuedIds.clear();
+            pendingIds.clear();
+            cacheReadIds = new Set();
             observer?.disconnect(); observer = null;
             mutationObserver?.disconnect(); mutationObserver = null;
             requestControllers.forEach((controller) => controller.abort());

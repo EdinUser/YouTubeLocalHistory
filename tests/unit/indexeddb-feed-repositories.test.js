@@ -178,6 +178,20 @@ describe('v7 IndexedDB feed repositories', () => {
     ]);
   });
 
+  test('reads several AI-label results in one transaction and leaves out missing ids', async () => {
+    const { IndexedDBStorage } = require('../../src/indexeddb-storage.js');
+    const storage = createRepositoryStorage(IndexedDBStorage);
+    await storage.putAiLabelResult({ videoId: 'ai-video', status: 'ai', expiresAt: 20 });
+    await storage.putAiLabelResult({ videoId: 'plain-video', status: 'unlabeled', expiresAt: 10 });
+    storage._testTransactions.length = 0;
+
+    const records = await storage.getAiLabelResults(['plain-video', 'missing', 'ai-video', 'ai-video']);
+
+    expect(records.map((record) => record.videoId)).toEqual(['plain-video', 'ai-video']);
+    expect(storage._testTransactions).toHaveLength(1);
+    expect(await storage.getAiLabelResults([])).toEqual([]);
+  });
+
   test('accepts only explicit canonical subscriptions and keeps them in the v5 repository', async () => {
     const { IndexedDBStorage } = require('../../src/indexeddb-storage.js');
     const storage = createRepositoryStorage(IndexedDBStorage);
